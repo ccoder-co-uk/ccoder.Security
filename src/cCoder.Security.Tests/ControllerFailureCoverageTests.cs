@@ -717,7 +717,10 @@ public sealed partial class ControllerFailureCoverageTests
         }
 
         protected override object Invoke(MethodInfo targetMethod, object[] args) =>
-            CreateValue(type: targetMethod.ReturnType);
+            EmptyCollections && targetMethod.Name == nameof(
+                cCoder.Security.Services.Orchestrations.Interfaces.ITenantOrchestrationService.FindTenantForDeletion)
+                ? null
+                : CreateValue(type: targetMethod.ReturnType);
 
         private object CreateValue(Type type)
         {

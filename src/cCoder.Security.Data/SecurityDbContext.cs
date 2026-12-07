@@ -69,10 +69,8 @@ public partial class SecurityDbContext(
         builder.Entity<UserEvent>().HasQueryFilter(filter: u => u.CreatedByUser != null);
 
         builder.Entity<Tenant>().HasQueryFilter(filter: t =>
-            UserIsPortalAdmin
-            || t.Roles.Any(predicate: r =>
-                r.Users.Any(userRole => userRole.UserId == authInfo.SSOUserId)
-                && r.Privs.Contains("tenant_read")));
+            CurrentUserIsSecurityAdmin
+            || ReadableTenantIds.Contains(t.Id));
         builder.Entity<TenantAnalysis>().HasQueryFilter(filter: t => t.Tenant != null);
     }
 
@@ -108,6 +106,19 @@ public partial class SecurityDbContext(
             .Where(predicate:r => r.Role.TenantId == tenantId)
             .Select(selector:r => r.RoleId)];
 
+    private bool CurrentUserIsSecurityAdmin =>
+        GetCurrentUser().Roles.Any(predicate: membership =>
+            RoleGrants(membership.Role, "security_admin"));
+
+    private string[] ReadableTenantIds =>
+        [.. GetCurrentUser().Roles
+            .Where(predicate: membership => RoleGrants(membership.Role, "tenant_read"))
+            .Select(selector: membership => membership.Role.TenantId)];
+
+    private static bool RoleGrants(SSORole role, string privilege) =>
+        role?.Privs?.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Contains(privilege, StringComparer.Ordinal) == true;
+
     public void UserIsPortalAdminWithPrivilege(string privilege)
     {
         if (!Tenants.IgnoreQueryFilters().Any())
@@ -125,6 +136,19 @@ public partial class SecurityDbContext(
     }
     public void UserHasPrivilege(string privilege, string tenantId)
     {
+        if (privilege is "tenant_read" or "tenant_update" or "tenant_delete" or "tenant_create")
+        {
+            bool granted = GetCurrentUser().Roles.Any(predicate: membership =>
+                RoleGrants(membership.Role, "security_admin")
+                || ((string.IsNullOrWhiteSpace(tenantId) || membership.Role?.TenantId == tenantId)
+                    && RoleGrants(membership.Role, privilege)));
+
+            if (!granted)
+            { throw new SecurityException($"Tenant privilege '{privilege}' is not granted to the caller."); }
+
+            return;
+        }
+
         Guid[] userRoles = string.IsNullOrWhiteSpace(value: tenantId)
             ? GetCurrentUserRoles()
             : GetCurrentUserRolesForTenant(tenantId: tenantId);

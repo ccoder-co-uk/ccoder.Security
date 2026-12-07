@@ -104,8 +104,8 @@ public sealed partial class ControllerHttpComplianceTests
         Mock<ITenantOrchestrationService> service = new(MockBehavior.Strict);
         Mock<ILoggingBroker> loggingBroker = new();
 
-        service.Setup(expression: service => service.GetAllTenants())
-            .Returns(value: new[] { tenant }.AsQueryable());
+        service.Setup(expression: service => service.FindTenantForDeletion(tenant.Id))
+            .Returns(value: tenant);
 
         service.Setup(expression: service => service.DeleteTenantAsync(item: tenant))
             .Returns(value: ValueTask.FromException(exception: new TenantDeletionRejectedException(reason: reason)));

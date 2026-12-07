@@ -78,6 +78,14 @@ internal class TenantBroker(ISecurityDbContextFactory contextFactory)
         await context.SaveChangesAsync();
     }
 
+    public Tenant SelectTenantForDeletion(string tenantId)
+    {
+        using SecurityDbContext context = contextFactory.CreateDbContext();
+
+        return context.Tenants.IgnoreQueryFilters()
+            .SingleOrDefault(predicate: tenant => tenant.Id == tenantId);
+    }
+
     public bool SelectAnyTenants()
     {
         using SecurityDbContext context = contextFactory.CreateDbContext();

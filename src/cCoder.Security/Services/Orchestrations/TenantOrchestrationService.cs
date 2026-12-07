@@ -44,6 +44,17 @@ internal sealed partial class TenantOrchestrationService(
             return await AddTenantCoreAsync(newTenant: newTenant);
         });
 
+    public Tenant FindTenantForDeletion(string tenantId) =>
+        TryCatch(operation: () =>
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(argument: tenantId);
+
+            authorizationProcessingService.EnsureUserHasPrivilege(
+                privilege: "tenant_delete", tenantId: tenantId);
+
+            return tenantProcessingService.FindTenantForDeletion(tenantId: tenantId);
+        });
+
     public ValueTask DeleteTenantAsync(Tenant deletedTenant) =>
         TryCatch(operation: async () =>
         {
@@ -129,9 +140,11 @@ internal sealed partial class TenantOrchestrationService(
 
     private async ValueTask DeleteTenantCoreAsync(Tenant deletedTenant)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(argument: deletedTenant.Id);
+
         authorizationProcessingService
-            .EnsureUserIsPortalAdminWithPrivilege(
-                privilege: "tenant_delete");
+            .EnsureUserHasPrivilege(
+                privilege: "tenant_delete", tenantId: deletedTenant.Id);
 
         try
         {
@@ -176,9 +189,11 @@ internal sealed partial class TenantOrchestrationService(
 
     private async ValueTask<Tenant> UpdateTenantCoreAsync(Tenant updatedTenant)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(argument: updatedTenant.Id);
+
         authorizationProcessingService
-            .EnsureUserIsPortalAdminWithPrivilege(
-                privilege: "tenant_update");
+            .EnsureUserHasPrivilege(
+                privilege: "tenant_update", tenantId: updatedTenant.Id);
 
         return await tenantProcessingService.UpdateTenantAsync(item: updatedTenant);
     }

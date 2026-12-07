@@ -70,8 +70,8 @@ public sealed partial class CoverageGapTests
         authorization
             .InSequence(sequence: deletionOrder)
             .Setup(expression: service =>
-                service.EnsureUserIsPortalAdminWithPrivilege(
-                    privilege: "tenant_delete"));
+                service.EnsureUserHasPrivilege(
+                    privilege: "tenant_delete", tenantId: tenant.Id));
 
         coreGuard
             .InSequence(sequence: deletionOrder)
