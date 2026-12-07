@@ -20,6 +20,8 @@ public partial class TenantAggregationServiceTests
     public async Task ShouldBootstrapFirstTenantWithPortalAdministratorsRoleWithoutMembershipWhenBootstrapUserIsMissing()
     {
         // Given
+        DenyTenantCreation();
+
         Tenant inputTenant = new()
         {
             Id = "tenant-1",
@@ -88,6 +90,8 @@ times: Times.Never);
     public async Task ShouldBootstrapFirstTenantAndAttachMembershipWhenBootstrapUserAlreadyExists()
     {
         // Given
+        DenyTenantCreation();
+
         Tenant inputTenant = new()
         {
             Id = "tenant-1",
@@ -143,6 +147,8 @@ times: Times.Once);
     public async Task ShouldRequireCreatedByWhenBootstrappingFirstTenantWithoutAuthenticatedUser()
     {
         // Given
+        DenyTenantCreation();
+
         Tenant inputTenant = new()
         {
             Id = "tenant-1",
@@ -177,7 +183,7 @@ times: Times.Once);
     }
 
     [Fact]
-    public async Task ShouldRequirePortalAdminForSubsequentTenants()
+    public async Task ShouldRequireCreatePrivilegeForSubsequentTenants()
     {
         // Given
         Tenant inputTenant = new()
@@ -193,8 +199,8 @@ times: Times.Once);
 
         authorizationProcessingServiceMock
             .Setup(expression: service =>
-                service.EnsureUserIsPortalAdminWithPrivilege(
-                    privilege: "tenant_create"));
+                service.EnsureUserHasPrivilege(
+                    privilege: "tenant_create", tenantId: null));
 
         tenantProcessingServiceMock
             .Setup(expression: x => x.AddTenantAsync(item:inputTenant))
@@ -226,8 +232,8 @@ times: Times.Once);
         // Then
         authorizationProcessingServiceMock.Verify(
             expression: service =>
-                service.EnsureUserIsPortalAdminWithPrivilege(
-                    privilege: "tenant_create"),
+                service.EnsureUserHasPrivilege(
+                    privilege: "tenant_create", tenantId: null),
             times: Times.Once);
 
         roleProcessingServiceMock.Verify(
@@ -240,5 +246,91 @@ times: Times.Once);
         userRoleProcessingServiceMock.Verify(
 expression: x => x.AddSSOUserRoleAsync(item: It.Is<SSOUserRole>(match:userRole => userRole.UserId == "existing-admin")),
 times: Times.Once);
+    }
+
+    [Fact]
+    public async Task ShouldCheckCreatePrivilegeBeforeLookingUpTenants()
+    {
+        // Given
+        Tenant tenant = new() { Id = "new-tenant", Name = "New Tenant", CreatedBy = "setup-admin" };
+        bool privilegeChecked = false;
+
+        authorizationProcessingServiceMock
+            .Setup(expression: service => service.EnsureUserHasPrivilege(
+                privilege: "tenant_create", tenantId: null))
+            .Callback<string, string>((_, _) => privilegeChecked = true);
+
+        tenantProcessingServiceMock
+            .Setup(expression: service => service.GetAllTenants())
+            .Returns(valueFunction: () =>
+            {
+                privilegeChecked.Should()
+                    .BeTrue(because: "tenant visibility must not be used before checking the caller's create privilege");
+
+                return new[] { new Tenant { Id = "existing-tenant" } }.AsQueryable();
+            });
+
+        tenantProcessingServiceMock
+            .Setup(expression: service => service.AddTenantAsync(item: tenant))
+            .ReturnsAsync(value: tenant);
+
+        authorizationProcessingServiceMock
+            .Setup(expression: service => service.GetAuthorizationContext())
+            .Returns(value: new AuthorizationContext { CurrentUser = new SSOUser { Id = "setup-admin" } });
+
+        roleProcessingServiceMock
+            .Setup(expression: service => service.AddSSORoleAsync(item: It.IsAny<SSORole>()))
+            .ReturnsAsync(valueFunction: (SSORole role) => role);
+
+        userProcessingServiceMock
+            .Setup(expression: service => service.FindById(ssoUserId: "setup-admin"))
+            .Returns(value: (SSOUser)null);
+
+        // When
+        Tenant result = await tenantAggregationService.AddTenantAsync(item: tenant);
+
+        // Then
+        result.Id.Should().Be(expected: tenant.Id);
+    }
+
+    [Fact]
+    public async Task ShouldKeepCreationDeniedWhenAnInvisibleTenantExists()
+    {
+        // Given
+        DenyTenantCreation();
+        Tenant tenant = new() { Id = "new-tenant", Name = "New Tenant" };
+
+        tenantProcessingServiceMock
+            .Setup(expression: service => service.GetAllTenants())
+            .Returns(value: Array.Empty<Tenant>().AsQueryable());
+
+        tenantProcessingServiceMock
+            .Setup(expression: service => service.AnyTenants())
+            .Returns(value: true);
+
+        // When
+        Func<Task> create = async () => await tenantAggregationService.AddTenantAsync(item: tenant);
+
+        // Then
+        await create.Should()
+            .ThrowAsync<SecurityAggregationValidationException>();
+
+        tenantProcessingServiceMock.Verify(
+            expression: service => service.AddTenantAsync(item: It.IsAny<Tenant>()),
+            times: Times.Never);
+    }
+
+    private void DenyTenantCreation()
+    {
+        tenantProcessingServiceMock
+            .Setup(expression: service => service.AnyTenants())
+            .Returns(value: false);
+
+        authorizationProcessingServiceMock
+            .Setup(expression: service => service.EnsureUserHasPrivilege(
+                privilege: "tenant_create", tenantId: null))
+            .Throws(exception: new SecurityProcessingValidationException(
+                innerException: new SecurityValidationException(
+                    innerException: new System.Security.SecurityException("Tenant creation denied."))));
     }
 }

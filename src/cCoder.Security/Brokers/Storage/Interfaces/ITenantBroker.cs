@@ -14,6 +14,7 @@ internal interface ITenantBroker
 {
     ValueTask<Tenant> InsertTenantAsync(Tenant tenant);
     ValueTask DeleteTenantAsync(Tenant tenant);
+    bool SelectAnyTenants();
     IQueryable<Tenant> SelectAllTenants();
     ValueTask<Tenant> UpdateTenantAsync(Tenant tenant);
 }

@@ -70,15 +70,22 @@ internal sealed partial class TenantOrchestrationService(
 
     private async ValueTask<Tenant> AddTenantCoreAsync(Tenant newTenant)
     {
-        bool isFirstTenant = !tenantProcessingService
-            .GetAllTenants()
-            .Any();
+        bool isFirstTenant = false;
 
-        if (!isFirstTenant)
+        try
         {
-            authorizationProcessingService
-                .EnsureUserIsPortalAdminWithPrivilege(
-                    privilege: "tenant_create");
+            authorizationProcessingService.EnsureUserHasPrivilege(
+                privilege: "tenant_create");
+        }
+        catch (SecurityProcessingValidationException exception)
+            when (exception.InnerException?.InnerException is System.Security.SecurityException)
+        {
+            if (tenantProcessingService.AnyTenants())
+            {
+                throw;
+            }
+
+            isFirstTenant = true;
         }
 
         var existing = tenantProcessingService

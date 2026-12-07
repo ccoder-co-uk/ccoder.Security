@@ -78,6 +78,14 @@ internal class TenantBroker(ISecurityDbContextFactory contextFactory)
         await context.SaveChangesAsync();
     }
 
+    public bool SelectAnyTenants()
+    {
+        using SecurityDbContext context = contextFactory.CreateDbContext();
+
+        return context.Tenants.IgnoreQueryFilters()
+            .Any();
+    }
+
     public IQueryable<Tenant> SelectAllTenants()
     {
         SecurityDbContext context =

@@ -15,5 +15,6 @@ internal interface ITenantProcessingService
     ValueTask<Tenant> AddTenantAsync(Tenant item);
     ValueTask<Tenant> UpdateTenantAsync(Tenant item);
     ValueTask DeleteTenantAsync(Tenant item);
+    bool AnyTenants();
     IQueryable<Tenant> GetAllTenants();
 }
