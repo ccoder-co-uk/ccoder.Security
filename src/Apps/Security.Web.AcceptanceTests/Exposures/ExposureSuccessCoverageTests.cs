@@ -49,8 +49,8 @@ public sealed partial class ExposureSuccessCoverageTests
             .Returns(value: new[] { user }.AsQueryable());
 
         tenants
-            .Setup(expression: manager => manager.GetAllTenants())
-            .Returns(value: new[] { tenant }.AsQueryable());
+            .Setup(expression: manager => manager.FindTenantForDeletion(tenantId: tenant.Id))
+            .Returns(value: tenant);
 
         userRoles
             .Setup(expression: manager => manager.GetAllSSOUserRoles())

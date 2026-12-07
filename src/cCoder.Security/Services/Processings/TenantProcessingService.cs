@@ -31,6 +31,12 @@ internal sealed partial class TenantProcessingService(ITenantService tenantServi
             await tenantService.DeleteTenantAsync(tenant: deletedTenant);
         });
 
+    public Tenant FindTenantForDeletion(string tenantId) =>
+        TryCatch(operation: () => tenantService.FindTenantForDeletion(tenantId: tenantId));
+
+    public bool AnyTenants() =>
+        TryCatch(operation: () => tenantService.AnyTenants());
+
     public IQueryable<Tenant> GetAllTenants() =>
         TryCatch(operation: () =>
         {

@@ -75,7 +75,8 @@ public partial class TenantAggregationServiceTests
         Tenant tenant = new() { Id = "tenant-with-bucket-tree" };
         MockSequence sequence = new();
         authorizationProcessingServiceMock.InSequence(sequence)
-            .Setup(service => service.EnsureUserIsPortalAdminWithPrivilege("tenant_delete"));
+            .Setup(service => service.EnsureUserHasPrivilege(
+                privilege: "tenant_delete", tenantId: tenant.Id));
         tenantDeletingHandlerMock.InSequence(sequence)
             .Setup(handler => handler.HandleAsync(data: tenant.Id))
             .Returns(value: ValueTask.FromException(exception: new LocalEventRejectedException(code: "linked_bucket_tree")));

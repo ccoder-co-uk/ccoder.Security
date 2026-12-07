@@ -53,6 +53,11 @@ public class TenantController(
         {
             loggingBroker.LogWarning(message: exception.Message);
 
+            if (exception.GetBaseException() is System.Security.SecurityException)
+            {
+                return StatusCode(statusCode: StatusCodes.Status403Forbidden);
+            }
+
             return BadRequest(error: "The tenant request is invalid.");
         }
         catch (SecurityAggregationDependencyException exception)
@@ -120,6 +125,11 @@ public class TenantController(
         {
             loggingBroker.LogWarning(message: exception.Message);
 
+            if (exception.GetBaseException() is System.Security.SecurityException)
+            {
+                return StatusCode(statusCode: StatusCodes.Status403Forbidden);
+            }
+
             return BadRequest(error: "The tenant request is invalid.");
         }
         catch (SecurityAggregationDependencyException exception)
@@ -183,6 +193,11 @@ public class TenantController(
         catch (SecurityAggregationValidationException exception)
         {
             loggingBroker.LogWarning(message: exception.Message);
+
+            if (exception.GetBaseException() is System.Security.SecurityException)
+            {
+                return StatusCode(statusCode: StatusCodes.Status403Forbidden);
+            }
 
             return BadRequest(error: "The tenant request is invalid.");
         }
@@ -251,6 +266,11 @@ public class TenantController(
         {
             loggingBroker.LogWarning(message: exception.Message);
 
+            if (exception.GetBaseException() is System.Security.SecurityException)
+            {
+                return StatusCode(statusCode: StatusCodes.Status403Forbidden);
+            }
+
             return BadRequest(error: "The tenant request is invalid.");
         }
         catch (SecurityAggregationDependencyException exception)
@@ -292,8 +312,7 @@ public class TenantController(
             }
 
             Tenant tenant = tenantOrchestrationService
-                .GetAllTenants()
-                .FirstOrDefault(predicate: tenant => tenant.Id == key);
+                .FindTenantForDeletion(tenantId: key);
 
             if (tenant is null)
             {
@@ -338,6 +357,11 @@ public class TenantController(
         catch (SecurityAggregationValidationException exception)
         {
             loggingBroker.LogWarning(message: exception.Message);
+
+            if (exception.GetBaseException() is System.Security.SecurityException)
+            {
+                return StatusCode(statusCode: StatusCodes.Status403Forbidden);
+            }
 
             return BadRequest(error: "The tenant request is invalid.");
         }

@@ -37,6 +37,12 @@ internal sealed partial class TenantService(ITenantBroker broker)
             await broker.DeleteTenantAsync(tenant: deletedTenant);
         });
 
+    public Tenant FindTenantForDeletion(string tenantId) =>
+        TryCatch(operation: () => broker.SelectTenantForDeletion(tenantId: tenantId));
+
+    public bool AnyTenants() =>
+        TryCatch(operation: () => broker.SelectAnyTenants());
+
     public IQueryable<Tenant> GetAllTenants() =>
         TryCatch(operation: () => broker.SelectAllTenants());
 
